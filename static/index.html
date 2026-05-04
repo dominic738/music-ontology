@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Grooves — Cognitive Music Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3d;
+    --accent: #7c6af7;
+    --accent2: #f76a6a;
+    --accent3: #6af7c4;
+    --accent4: #f7c46a;
+    --text: #e8e8f0;
+    --text-dim: #8888aa;
+    --text-faint: #44445a;
+    --glow: rgba(124,106,247,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* Ambient glow blobs */
+  .ambient {
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.12;
+  }
+  .ambient-1 { width: 600px; height: 600px; background: var(--accent); top: -200px; left: -200px; }
+  .ambient-2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; right: -100px; animation: float 8s ease-in-out infinite; }
+  .ambient-3 { width: 300px; height: 300px; background: var(--accent3); top: 50%; left: 60%; animation: float 6s ease-in-out infinite reverse; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-30px); }
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  .logo-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.4rem, 5vw, 3.6rem);
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+    font-style: italic;
+    font-family: 'DM Serif Display', serif;
+    letter-spacing: 0.01em;
+  }
+
+  /* Input section */
+  .input-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .input-section::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3), var(--accent2));
+  }
+
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .field-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"], textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.95rem;
+    padding: 10px 14px;
+    border-radius: 3px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  input[type="text"]:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+
+  textarea {
+    min-height: 180px;
+    resize: vertical;
+    line-height: 1.6;
+  }
+
+  .analyze-btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 14px 24px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn:hover:not(:disabled) {
+    background: #6a58e0;
+    box-shadow: 0 4px 24px rgba(124,106,247,0.4);
+  }
+
+  .analyze-btn:active:not(:disabled) { transform: translateY(1px); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Loading state */
+  .loading {
+    text-align: center;
+    padding: 60px 0;
+    display: none;
+  }
+
+  .pulse-ring {
+    width: 60px;
+    height: 60px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    margin: 0 auto 20px;
+    position: relative;
+    animation: pulse-out 1.5s ease-out infinite;
+  }
+
+  .pulse-ring::after {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse-in 1.5s ease-out infinite;
+  }
+
+  @keyframes pulse-out {
+    0% { transform: scale(0.8); opacity: 1; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+  @keyframes pulse-in {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  .loading-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+  /* Error */
+  .error-box {
+    background: rgba(247,106,106,0.1);
+    border: 1px solid rgba(247,106,106,0.3);
+    padding: 16px 20px;
+    border-radius: 3px;
+    color: var(--accent2);
+    font-size: 0.9rem;
+    display: none;
+    margin-bottom: 24px;
+  }
+
+  /* Results */
+  #results { display: none; }
+
+  .results-header {
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .song-title-display {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    letter-spacing: -0.01em;
+    margin-bottom: 4px;
+  }
+
+  .artist-display {
+    color: var(--text-dim);
+    font-size: 0.95rem;
+  }
+
+  .summary-text {
+    margin-top: 16px;
+    font-style: italic;
+    color: var(--text-dim);
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    border-left: 2px solid var(--accent);
+    padding-left: 16px;
+  }
+
+  /* Valence + Arousal meters */
+  .meters-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  .meter-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+  }
+
+  .meter-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  .meter-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.4rem;
+    margin-bottom: 10px;
+  }
+
+  .meter-bar-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .meter-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s cubic-bezier(0.16,1,0.3,1);
+    position: relative;
+  }
+
+  .valence-fill { background: linear-gradient(90deg, var(--accent2), var(--accent3)); }
+  .arousal-fill { background: linear-gradient(90deg, var(--accent), var(--accent4)); }
+
+  /* Emotion tags */
+  .emotions-section {
+    margin-bottom: 32px;
+  }
+
+  .section-heading {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .emotion-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .emotion-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    padding: 5px 12px;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+  }
+
+  .emotion-tag.primary {
+    background: rgba(124,106,247,0.2);
+    border: 1px solid rgba(124,106,247,0.4);
+    color: var(--accent);
+  }
+
+  .emotion-tag.secondary {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+
+  /* Schema cards */
+  .schemas-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+
+  .schema-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .schema-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .schema-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent3);
+  }
+
+  .schema-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--accent3);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .schema-evidence {
+    font-style: italic;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .schema-role {
+    font-size: 0.82rem;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  /* Frames */
+  .frames-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .frame-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 160px 1fr auto;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .frame-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--accent4);
+    text-transform: uppercase;
+    padding-top: 2px;
+  }
+
+  .frame-desc { font-size: 0.88rem; color: var(--text-dim); line-height: 1.5; }
+
+  .frame-roles {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: right;
+  }
+
+  .frame-role-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-faint);
+    background: var(--surface2);
+    padding: 2px 7px;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Metaphors */
+  .metaphors-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .metaphor-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metaphor-card::after {
+    content: '"';
+    position: absolute;
+    right: 16px;
+    top: 8px;
+    font-family: 'DM Serif Display', serif;
+    font-size: 5rem;
+    color: var(--border);
+    line-height: 1;
+  }
+
+  .metaphor-formula {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem;
+    color: var(--accent2);
+    margin-bottom: 10px;
+    letter-spacing: -0.01em;
+  }
+
+  .metaphor-examples {
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .metaphor-example {
+    font-style: italic;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    background: var(--surface2);
+    padding: 3px 10px;
+    border-radius: 2px;
+  }
+
+  .metaphor-grounding {
+    font-size: 0.85rem;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* Analysis sections */
+  .analysis-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analysis-block.grounding { border-left: 3px solid var(--accent3); }
+  .analysis-block.ai-impl { border-left: 3px solid var(--accent2); }
+
+  .analysis-block-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 12px;
+  }
+
+  .analysis-text {
+    font-size: 0.95rem;
+    line-height: 1.75;
+    color: var(--text-dim);
+  }
+
+  /* Reset btn */
+  .reset-btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 3px;
+    margin: 32px 0 48px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .owl-btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    background: rgba(106,247,196,0.08);
+    border: 1px solid rgba(106,247,196,0.3);
+    color: var(--accent3);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 3px;
+    margin: 0 0 12px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .owl-btn:hover { background: rgba(106,247,196,0.15); border-color: var(--accent3); }
+  .owl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 0;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .footer-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-faint);
+    letter-spacing: 0.1em;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .input-row { grid-template-columns: 1fr; }
+    .meters-row { grid-template-columns: 1fr; }
+    .frame-card { grid-template-columns: 1fr; }
+    .frame-roles { text-align: left; flex-direction: row; flex-wrap: wrap; }
+  }
+
+  /* Fade-in animation for results */
+  .fade-in {
+    animation: fadeIn 0.5s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeIn {
+    to { opacity: 1; }
+  }
+
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.15s; }
+  .stagger-3 { animation-delay: 0.25s; }
+  .stagger-4 { animation-delay: 0.35s; }
+  .stagger-5 { animation-delay: 0.45s; }
+  .stagger-6 { animation-delay: 0.55s; }
+  .stagger-7 { animation-delay: 0.65s; }
+</style>
+</head>
+<body>
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+<div class="ambient ambient-3"></div>
+
+<div class="container">
+  <header>
+    <div class="logo-row">
+      <h1>Neural Grooves</h1>
+      
+    </div>
+    <p class="subtitle">Embodied cognition analysis of musical meaning — after Lakoff & Narayanan (2025)</p>
+  </header>
+
+  <div class="input-section" id="inputSection">
+    <div class="input-row">
+      <div>
+        <div class="field-label">Song Title</div>
+        <input type="text" id="songTitle" placeholder="e.g. Blackbird" />
+      </div>
+      <div>
+        <div class="field-label">Artist</div>
+        <input type="text" id="artist" placeholder="e.g. The Beatles" />
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Lyrics</div>
+      <textarea id="lyrics" placeholder="Paste lyrics here..."></textarea>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+      ↳ Analyze Cognitive Structure
+    </button>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="loading" id="loading">
+    <div class="pulse-ring"></div>
+    <div class="loading-text">Mapping embodied schemas...</div>
+  </div>
+
+  <div id="results">
+    <!-- Results injected here -->
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <p class="footer-text">Cognitive Semantics for AI — Gangemi after Lakoff & Narayanan (2025) — University of Bologna</p>
+  </div>
+</footer>
+
+<script>
+async function analyze() {
+  const lyrics = document.getElementById('lyrics').value.trim();
+  const songTitle = document.getElementById('songTitle').value.trim() || 'Unknown Song';
+  const artist = document.getElementById('artist').value.trim() || 'Unknown Artist';
+
+  if (!lyrics) {
+    showError('Please paste some lyrics to analyze.');
+    return;
+  }
+
+  setLoading(true);
+  hideError();
+  document.getElementById('results').style.display = 'none';
+
+  try {
+    const res = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lyrics, song_title: songTitle, artist })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.error || 'Analysis failed. Try again.');
+      return;
+    }
+
+    renderResults(data);
+  } catch (e) {
+    showError('Connection error. Make sure the server is running.');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderResults(d) {
+  lastAnalysis = d;
+  const valence = d.valence_score ?? 0;
+  const arousal = d.arousal_score ?? 0;
+
+  // Valence: map from -1..1 to 0..100
+  const valPct = ((valence + 1) / 2 * 100).toFixed(0);
+  const valDisplay = (valence >= 0 ? '+' : '') + valence.toFixed(2);
+  const valLabel = valence > 0.3 ? 'Positive' : valence < -0.3 ? 'Negative' : 'Mixed';
+  const arPct = (arousal * 100).toFixed(0);
+  const arDisplay = arousal.toFixed(2);
+  const arLabel = arousal > 0.6 ? 'High Energy' : arousal < 0.35 ? 'Calm' : 'Moderate';
+
+  const schemasHtml = (d.embodied_schemas || []).map(s => `
+    <div class="schema-card">
+      <div class="schema-name">${s.schema}</div>
+      <div class="schema-evidence">"${s.evidence}"</div>
+      <div class="schema-role">${s.emotional_role}</div>
+    </div>
+  `).join('');
+
+  const framesHtml = (d.conceptual_frames || []).map(f => `
+    <div class="frame-card">
+      <div class="frame-name">${f.frame}</div>
+      <div class="frame-desc">${f.description}</div>
+      <div class="frame-roles">${(f.key_roles||[]).map(r => `<span class="frame-role-tag">${r}</span>`).join('')}</div>
+    </div>
+  `).join('');
+
+  const metaphorsHtml = (d.conceptual_metaphors || []).map(m => `
+    <div class="metaphor-card">
+      <div class="metaphor-formula">${m.metaphor}</div>
+      <div class="metaphor-examples">${(m.examples||[]).map(e => `<span class="metaphor-example">${e}</span>`).join('')}</div>
+      <div class="metaphor-grounding">${m.grounding}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('results').innerHTML = `
+    <div class="results-header fade-in stagger-1">
+      <div class="song-title-display">${d.song_title}</div>
+      <div class="artist-display">${d.artist}</div>
+      ${d.song_summary ? `<div class="summary-text">${d.song_summary}</div>` : ''}
+    </div>
+
+    <div class="meters-row fade-in stagger-2">
+      <div class="meter-card">
+        <div class="meter-label">Emotional Valence</div>
+        <div class="meter-value" style="color:${valence>0?'var(--accent3)':valence<0?'var(--accent2)':'var(--text)'}">${valDisplay}</div>
+        <div style="margin-bottom:8px;font-size:0.8rem;color:var(--text-dim)">${valLabel}</div>
+        <div class="meter-bar-track">
+          <div class="meter-bar-fill valence-fill" style="width:0%" data-target="${valPct}"></div>
+        </div>
+      </div>
+      <div class="meter-card">
+        <div class="meter-label">Arousal / Energy</div>
+        <div class="meter-value" style="color:var(--accent4)">${arDisplay}</div>
+        <div style="margin-bottom:8px;font-size:0.8rem;color:var(--text-dim)">${arLabel}</div>
+        <div class="meter-bar-track">
+          <div class="meter-bar-fill arousal-fill" style="width:0%" data-target="${arPct}"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="emotions-section fade-in stagger-3">
+      <div class="section-heading">Detected Emotions</div>
+      <div class="emotion-tags">
+        ${d.primary_emotion ? `<span class="emotion-tag primary">↳ ${d.primary_emotion}</span>` : ''}
+        ${(d.secondary_emotions||[]).map(e => `<span class="emotion-tag secondary">${e}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="fade-in stagger-3">
+      <div class="section-heading">Embodied Image Schemas</div>
+      <div class="schemas-grid">${schemasHtml}</div>
+    </div>
+
+    <div class="fade-in stagger-4">
+      <div class="section-heading">Conceptual Frames</div>
+      <div class="frames-list">${framesHtml}</div>
+    </div>
+
+    <div class="fade-in stagger-5">
+      <div class="section-heading">Conceptual Metaphors</div>
+      <div class="metaphors-list">${metaphorsHtml}</div>
+    </div>
+
+    ${d.embodied_grounding_analysis ? `
+    <div class="analysis-block grounding fade-in stagger-6">
+      <div class="analysis-block-label">Embodied Grounding Analysis</div>
+      <div class="analysis-text">${d.embodied_grounding_analysis}</div>
+    </div>` : ''}
+
+    ${d.ai_implications ? `
+    <div class="analysis-block ai-impl fade-in stagger-7">
+      <div class="analysis-block-label">Implications for AI</div>
+      <div class="analysis-text">${d.ai_implications}</div>
+    </div>` : ''}
+
+    <button class="owl-btn" id="owlBtn" onclick="downloadOWL()">⬇ Export OWL Ontology (.ttl)</button>
+    <button class="reset-btn" onclick="resetForm()">↺ Analyze Another Song</button>
+  `;
+
+  document.getElementById('results').style.display = 'block';
+
+  // Animate bars after render
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      document.querySelectorAll('.meter-bar-fill').forEach(bar => {
+        bar.style.width = bar.dataset.target + '%';
+      });
+    }, 300);
+  });
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetForm() {
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('inputSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function setLoading(on) {
+  document.getElementById('loading').style.display = on ? 'block' : 'none';
+  document.getElementById('analyzeBtn').disabled = on;
+  document.getElementById('analyzeBtn').textContent = on ? '↻ Analyzing...' : '↳ Analyze Cognitive Structure';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('errorBox').style.display = 'none';
+}
+
+
+// Store last analysis for OWL export
+let lastAnalysis = null;
+
+async function downloadOWL() {
+  if (!lastAnalysis) return;
+  const btn = document.getElementById('owlBtn');
+  btn.disabled = true;
+  btn.textContent = '↻ Generating ontology...';
+  try {
+    const res = await fetch('/export-owl', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(lastAnalysis)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert('OWL export failed: ' + (err.error || 'unknown error'));
+      return;
+    }
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const slug = (lastAnalysis.song_title || 'song').toLowerCase().replace(/\s+/g, '_');
+    a.href     = url;
+    a.download = `neural_grooves_${slug}.ttl`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    alert('Export error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ Export OWL Ontology (.ttl)';
+  }
+}
+
+// Allow Ctrl+Enter to submit
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) analyze();
+});
+</script>
+</body>
+</html>
